@@ -24,9 +24,15 @@ MAX_EDITION_AGE_MIN = 150
 PUBLISH_GRACE_MIN = 15
 DEADLINE_S = 30
 MAX_BYTES = 4096
+# Our own error texts; anything else from the remote side is reported by exception type only, because Home Assistant
+# renders notification text as markdown and the server must not be able to put text there.
+TOO_LARGE = 'public index.json too large'
+OFF_HTTPS = 'redirect leaves https'
+OWN_MESSAGES = {TOO_LARGE, OFF_HTTPS}
 
 
-class Deadline(Exception):
+class Deadline(BaseException):
+    """Raised by the SIGALRM handler; a BaseException so no `except Exception` can swallow it."""
     pass
 
 
@@ -34,7 +40,7 @@ class HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
     """Follow a redirect only if it stays on https."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if urllib.parse.urlsplit(newurl).scheme != 'https':
-            raise ValueError('redirect leaves https')
+            raise ValueError(OFF_HTTPS)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -58,7 +64,7 @@ def fetch_public_index(base, max_bytes=MAX_BYTES):
     with opener.open(req, timeout=10) as r:
         body = r.read(max_bytes + 1)
     if len(body) > max_bytes:
-        raise ValueError('public index.json too large')
+        raise ValueError(TOO_LARGE)
     return json.loads(body.decode('utf-8'))
 
 
@@ -87,10 +93,9 @@ def check(now=None, local_png=LOCAL_PNG, local_idx=LOCAL_IDX, url_file=URL_FILE,
             if lag_min > 0 and edition_age > PUBLISH_GRACE_MIN:
                 problems.append('public page shows %s but Home Assistant has %s (workbench eink-pull not copying)'
                                 % (public['time'], local['time']))
-        except Deadline:
-            raise
         except Exception as e:  # any network or format problem counts as stale, said plainly
-            problems.append('public index.json could not be checked (%s)' % (str(e)[:120] or type(e).__name__))
+            reason = str(e) if str(e) in OWN_MESSAGES else type(e).__name__
+            problems.append('public index.json could not be checked (%s)' % reason)
     if problems:
         return 'STALE: ' + '; '.join(problems)
     return 'OK: newest edition %d min old; public page matches' % edition_age
