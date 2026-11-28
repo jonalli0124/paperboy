@@ -1,7 +1,7 @@
 [Unit]
-Description=Schedule for eink-pull (every 5 minutes; a 304 when unchanged)
+Description=Schedule for eink-pull (every 5 minutes, at :02/:07/..., 2 min after the index write)
 [Timer]
-OnCalendar=*:0/5
+OnCalendar=*:02/5
 OnBootSec=2min
 Persistent=true
 [Install]
