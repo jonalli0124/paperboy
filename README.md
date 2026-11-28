@@ -16,9 +16,13 @@ Based on @fatherdoctor's Paperboy kit (2026-11).
    `publish.py` (fit to 1200 x 1600, dither to the six inks, atomic swap onto `/media/eink/current.png`, archive,
    `last-publish.txt`), and copies the result to `/config/www/eink/` so the LAN sees it at `/local/eink/current.png`.
    [`scripts/make_index.py`](scripts/make_index.py) writes a small `index.json` (time, format, inspiration) from
-   the run's log line. Archived editions older than 30 days are pruned nightly.
-3. **A workbench copies it to the public page.** [`workbench/pull_eink.py`](workbench/pull_eink.py) runs at :25
-   past every even hour ([`workbench/systemd/`](workbench/systemd/)). It fetches the image and `index.json` from
+   the run's log line every 5 minutes. Archived editions older than 30 days are pruned nightly.
+   Optional: [`scripts/staleness.py`](scripts/staleness.py) with the "staleness guard" automation shows a Home Assistant
+   notification when the newest edition is over 2 h 30 m old or the public page lags behind; it reads `<site>` from a
+   local `public_url.txt` that is never committed.
+3. **A workbench copies it to the public page.** [`workbench/pull_eink.py`](workbench/pull_eink.py) runs
+   every 5 minutes ([`workbench/systemd/`](workbench/systemd/)); a conditional GET returns 304 when nothing changed, so a new
+   edition is public within about 5 minutes. It fetches the image and `index.json` from
    Home Assistant on the LAN and refuses anything that isn't a 1200 x 1600 PNG made only of the six inks. It
    re-encodes the image as a plain palette PNG, checks it again with [`workbench/check_frame.py`](workbench/check_frame.py),
    and rsyncs both files to the web server. That server serves only `<site>/eink/current.png` and

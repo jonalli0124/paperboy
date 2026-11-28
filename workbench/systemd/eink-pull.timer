@@ -1,7 +1,7 @@
 [Unit]
-Description=Schedule for eink-pull (25 past every even hour)
+Description=Schedule for eink-pull (every 5 minutes; a 304 when unchanged)
 [Timer]
-OnCalendar=*-*-* 00/2:25:00
+OnCalendar=*:0/5
 OnBootSec=2min
 Persistent=true
 [Install]
