@@ -2,3 +2,5 @@
 /guard/names.txt
 __pycache__/
 *.pyc
+# The real public base URL used by scripts/staleness.py; local only.
+public_url.txt

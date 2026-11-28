@@ -3,7 +3,7 @@
 # /media/eink/incoming/<YYYY-MM-DD>-hNN.png. It calls no HA action: this package publishes it.
 # Flow: folder_watcher event -> strict filename check -> publish.py (fit + dither to 6 inks, atomic swap to
 # /media/eink/current.png, archive, last-publish.txt) -> atomic copy to /config/www/eink/current.png
-# (LAN: /local/eink/current.png; the workbench pulls it to the public site at :25 past even hours).
+# (LAN: /local/eink/current.png; the workbench pulls it to the public site every 5 minutes).
 # Kit and prompts: /share/chatgpt/paperboy/. Docs: see README.md in this repository.
 
 input_boolean:
@@ -22,6 +22,9 @@ shell_command:
     mv /config/www/eink/.current.png.tmp /config/www/eink/current.png'
   # index.json for the Edition page (time, format, inspiration) from last-publish.txt and Codex's log.md line.
   paperboy_index: python3 /share/chatgpt/paperboy/make_index.py
+  # Optional staleness guard: OK or STALE (newest edition older than 2 h 30 m, or the public page lagging HA's copy).
+  # Needs scripts/staleness.py copied next to make_index.py, and a public_url.txt beside it holding <site> (not committed).
+  paperboy_staleness: python3 /share/chatgpt/paperboy/staleness.py
   # Owner chose 30-day archive pruning (backup size): archive and stale incoming files older than 30 days.
   paperboy_prune: >-
     sh -c 'find /media/eink/archive /media/eink/incoming -maxdepth 1 -type f -name "*.png" -mtime +30 -delete'
@@ -83,13 +86,47 @@ automation:
 
   - id: paperboy_index
     alias: "Paperboy: write index.json"
-    description: "At :05 and :20 past even hours (after Codex has logged its edition, before the workbench pulls at :25), write /config/www/eink/index.json for the Edition page."
+    description: "Every 5 minutes, write /config/www/eink/index.json for the Edition page (the workbench pulls every 5 minutes)."
     trigger:
       - trigger: time_pattern
-        hours: "/2"
-        minutes: 5
-      - trigger: time_pattern
-        hours: "/2"
-        minutes: 20
+        minutes: "/5"
     action:
       - action: shell_command.paperboy_index
+
+  # Optional: remove this automation if you do not use scripts/staleness.py.
+  - id: paperboy_staleness_guard
+    alias: "Paperboy: staleness guard"
+    description: "Every 15 minutes. If the newest edition is over 2 h 30 m old, or the public site lags HA's copy, show a persistent notification and log a warning; dismiss it once healthy. Added 2026-11-28 after an edition sat 25 min unpublished."
+    mode: single
+    trigger:
+      - trigger: time_pattern
+        minutes: "/15"
+    action:
+      # staleness.py always exits 0 and prints OK or STALE; a timeout or crash leaves no usable result,
+      # which also counts as stale.
+      - action: shell_command.paperboy_staleness
+        response_variable: check
+        continue_on_error: true
+      - variables:
+          result: >-
+            {{ (check.stdout if check is defined and check.stdout is defined else '') | default('', true) }}
+      - if:
+          - condition: template
+            value_template: "{{ not result.startswith('OK') }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: paperboy_stale
+              title: "Paperboy edition is stale"
+              message: >-
+                {{ result | default((check.stderr if check is defined and check.stderr is defined else ''), true)
+                   | default('The staleness check gave no result (timed out or failed).', true) | truncate(400) }}
+          - action: system_log.write
+            data:
+              level: warning
+              logger: paperboy
+              message: "{{ result | default('staleness check gave no result', true) | truncate(300) }}"
+        else:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: paperboy_stale
