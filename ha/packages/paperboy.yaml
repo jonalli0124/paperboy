@@ -3,7 +3,7 @@
 # /media/eink/incoming/<YYYY-MM-DD>-hNN.png. It calls no HA action: this package publishes it.
 # Flow: folder_watcher event -> strict filename check -> publish.py (fit + dither to 6 inks, atomic swap to
 # /media/eink/current.png, archive, last-publish.txt) -> atomic copy to /config/www/eink/current.png
-# (LAN: /local/eink/current.png; the workbench pulls it to the public site at :25 past even hours).
+# (LAN: /local/eink/current.png; the workbench pulls it to the public site every 5 minutes).
 # Kit and prompts: /share/chatgpt/paperboy/. Docs: see README.md in this repository.
 
 input_boolean:
@@ -102,22 +102,30 @@ automation:
       - trigger: time_pattern
         minutes: "/15"
     action:
+      # staleness.py always exits 0 and prints OK or STALE; a timeout or crash leaves no usable result,
+      # which also counts as stale.
       - action: shell_command.paperboy_staleness
         response_variable: check
+        continue_on_error: true
+      - variables:
+          result: >-
+            {{ (check.stdout if check is defined and check.stdout is defined else '') | default('', true) }}
       - if:
           - condition: template
-            value_template: "{{ check.returncode != 0 }}"
+            value_template: "{{ not result.startswith('OK') }}"
         then:
           - action: persistent_notification.create
             data:
               notification_id: paperboy_stale
               title: "Paperboy edition is stale"
-              message: "{{ check.stdout | default('no output') | truncate(400) }}"
+              message: >-
+                {{ result | default((check.stderr if check is defined and check.stderr is defined else ''), true)
+                   | default('The staleness check gave no result (timed out or failed).', true) | truncate(400) }}
           - action: system_log.write
             data:
               level: warning
               logger: paperboy
-              message: "{{ check.stdout | default('stale') | truncate(300) }}"
+              message: "{{ result | default('staleness check gave no result', true) | truncate(300) }}"
         else:
           - action: persistent_notification.dismiss
             data:

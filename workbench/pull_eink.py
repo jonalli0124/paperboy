@@ -3,7 +3,7 @@
 
 Why this exists: the owner wants the e-ink edition on the public site (2026-11-28). HA writes it to
 /config/www/eink/current.png (served at http://<ha-host>/local/eink/current.png); this runs on the workbench
-from eink-pull.timer at :25 past every even hour (and at boot) as runner.
+from eink-pull.timer every 5 minutes (offset 2 min after the index write) and at boot, as runner.
 
 Checks before anything is published: at most 3 MB, a PNG of exactly 1200 x 1600 whose every pixel is one of the six
 pure inks. The picture is then re-encoded as a 6-colour palette PNG (no metadata) and checked again with
@@ -38,7 +38,7 @@ def main():
             data = r.read(MAX + 1)
     except urllib.error.HTTPError as e:
         if e.code == 304:
-            print("eink-pull: unchanged (304)"); return push_if_needed()
+            return push_if_needed()  # unchanged: not logged, so pull.log stays small
         fail("fetch: HTTP %s" % e.code)
     except OSError as e:
         fail("fetch: %s" % e)
@@ -112,8 +112,10 @@ def pull_index():
     if not ok:
         print("eink-pull: index refused"); return False
     body = json.dumps(doc, ensure_ascii=False).encode()
-    if os.path.exists(INDEX_DEST) and open(INDEX_DEST, "rb").read() == body:
-        return False
+    if os.path.exists(INDEX_DEST):
+        with open(INDEX_DEST, "rb") as fh:
+            if fh.read() == body:
+                return False
     fd, tmp = tempfile.mkstemp(prefix=".index.", suffix=".json", dir=DEST_DIR)
     with os.fdopen(fd, "wb") as f:
         f.write(body)
@@ -128,14 +130,20 @@ def push_if_needed():
         return 0
     pull_index()
     files = [DEST] + ([INDEX_DEST] if os.path.exists(INDEX_DEST) else [])
-    digest = hashlib.sha256(b"".join(open(f, "rb").read() for f in files)).hexdigest()
-    if os.path.exists(STATE) and open(STATE).read().strip() == digest:
-        return 0
+    h = hashlib.sha256()
+    for f in files:
+        with open(f, "rb") as fh:
+            h.update(fh.read())
+    digest = h.hexdigest()
+    if os.path.exists(STATE):
+        with open(STATE, encoding="utf-8") as fh:
+            if fh.read().strip() == digest:
+                return 0
     r = subprocess.run(PUSH + files + ["deploy@<public-vm>:/eink/"], capture_output=True, text=True)
     if r.returncode != 0:
         fail("push: " + (r.stderr.strip()[:200] or "rsync failed"))
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    with open(STATE, "w") as f:
+    with open(STATE, "w", encoding="utf-8") as f:
         f.write(digest)
     print("eink-pull: pushed to the public site")
     return 0
