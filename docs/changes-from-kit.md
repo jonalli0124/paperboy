@@ -1,0 +1,66 @@
+# Changes from David's Paperboy kit
+
+What this house changed in the kit files, described in words. Only lines we added are quoted; David's own text
+stays his and goes in when he chooses.
+
+## starter-prompt.md: every two hours, no Home Assistant action
+
+- The schedule runs every two hours on the even hour instead of 04:00, 10:00, 16:00 and 22:00. Each run makes the
+  edition for its own two-hour slot, named `<YYYY-MM-DD>-hNN.png`: "the even hour at or just before now (a run fired
+  by hand at another time counts as that slot)". There is no catch-up logic; a published slot ends the run with
+  "slot already published".
+- The edition label on the page stays Morning or Evening, "add the slot time (for example "2 PM") where the format
+  has room".
+- Step 5 (publish) no longer calls a Home Assistant action, because in "Ask for approval" mode a scheduled run would
+  wait on that question. It now reads: "Do not call any Home Assistant action. After saving the PNG, wait 60 seconds,
+  then read /share/chatgpt/paperboy/last-publish.txt for this date and edition ... Home Assistant publishes the file
+  by itself when it appears in incoming."
+- The town and timezone placeholders are filled with a metro area and America/Chicago.
+
+## edition-prompt.md: no household details, period fidelity
+
+- The household is described only by its metro area. In place of the family and location sentence: "Use no family
+  names, neighbourhood or street names, and no personal details."
+- REPORTING reads no calendars: "Independently check for U.S. and Texas holidays on the issue date. Read no calendars
+  and use no household events." Where a format mentions the calendar, "use that space for the sky readings or a small
+  invented item instead."
+- The BIRTHDAYS section is removed. The lead is a holiday, otherwise an invented premise. The secondary item is "a
+  verified [metro] weather or sky detail", or an original playful piece on a holiday.
+- New section after FORMAT AND ART DIRECTION:
+
+  > PERIOD FIDELITY
+  >
+  > Make the whole page look like a real artifact printed in the inspiration's era, as if found in an archive. Use only
+  > typefaces, ornaments, rules and illustration methods that existed then: for the 1800s, wood type, blackletter and
+  > Didone faces, steel engravings and woodcuts, hand-set columns. Use the era's vocabulary, spelling, prices and units,
+  > and write the headlines in its voice. Leave out anything later than the era: no sans-serif UI fonts, flat vector
+  > icons, gradients, emoji-like symbols, QR codes, modern logos, phone or screen shapes, or modern clothing and objects.
+  > Keep weather and sky values legible, but present them the period's way: a woodcut almanac box, or barometer and
+  > moon engravings. Never use a modern info panel. Achieve legibility with size and contrast, not with modern styling.
+- The full-size inspection gains: "Look for anachronisms against PERIOD FIDELITY; if any appear, regenerate before
+  delivery."
+
+## menu.md: printing details and a new theme section
+
+- The three dated newspaper formats each gain a printing detail at the end of the Format line. The 1890s format gets
+  "printed by letterpress on newsprint with ink spread and slight misregistration". The 1940s format gets "cast in
+  Linotype hot metal and printed on a rotary press, with coarse halftone dots and gray ink on newsprint". The 1980s
+  format gets "phototypeset and printed by web offset on newsprint, with spot-color process screens and slight color
+  misregistration".
+- A new inspirations section, `### Oil and gas, markets, AI and more`, with twenty one-line entries:
+  - oil and gas: the Spindletop gusher, 1901; a local early-1900s oil boomtown; an offshore platform in a Gulf storm;
+    Permian pumpjacks at sunrise; a refinery at night; an LNG tanker leaving port; a pipeline crew; a 1950s gas station;
+  - markets: a 1980s trading floor; a ticker-tape parade on Wall Street, 1929; a bank vault heist caper; a stock-chart
+    rollercoaster;
+  - AI and tech: a robot butler's first day; a server farm at midnight; a retro-futurist AI help desk; a chess match
+    against a room-sized computer;
+  - others: NASA mission control, 1969; a mountaintop weather station; a diner at 3 a.m.; a Gulf Coast
+    hurricane-season watch.
+- "How Paperboy picks" gains rule 5: "About one edition in three should come from the Oil and gas, markets, AI and
+  more section."
+
+## publish.py: two-hour slots
+
+The only code change is the edition check. It now also accepts the slot names, even hours only:
+`re.fullmatch(r'am|pm|h(?:0[02468]|1[02468]|2[02])', sys.argv[2])`, with the usage text updated to match. Naming,
+dithering and archiving are unchanged.

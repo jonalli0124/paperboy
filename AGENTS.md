@@ -1,0 +1,41 @@
+# AGENTS.md
+
+## What this is
+
+Paperboy for one house: the Home Assistant package, the index script and the workbench publisher that turn a
+Codex-drawn page into a public e-ink image every two hours. It's based on David Allison's Paperboy kit; see
+README.md. This repo is public.
+
+## Commands
+
+- Guard before every push: `python3 guard/push_guard.py --repo . --remote origin` (exit 0 is clean).
+- Hook check: `git config core.hooksPath hooks && python3 guard/selftest.py --check-hook --repo . --remote origin`.
+- Syntax check: `python3 -m py_compile scripts/*.py workbench/*.py guard/*.py`.
+
+## Layout
+
+- `ha/packages/paperboy.yaml`: the Home Assistant package (watcher automation, shell commands, pruning).
+- `scripts/make_index.py`: writes `index.json` (time, format, inspiration) for the Edition page.
+- `workbench/`: `pull_eink.py`, `check_frame.py` and the systemd units that publish the image.
+- `docs/changes-from-kit.md`: what this house changed in David's kit, in words.
+- `guard/`, `hooks/`: the push guard (MIT, from David's whole_home_agent kit) and its pre-push hook.
+
+## Rules
+
+- Open an issue first, then make a pull request whose description says `Closes #n`. Later work stays open with the
+  `backlog` label.
+- Every pull request is reviewed by an agent run that did not write it. Each finding is fixed, or declined in
+  writing in the pull request.
+- Merge by squash.
+- Nothing real from a home: no address, IP, hostname, person's name, token or photo. Use placeholders only
+  (`<site>`, `<ha-host>`, `<public-vm>`, `<workbench>`).
+- David's kit files (prompts, menu, `publish.py`, `prep_image.py`) stay out until David agrees. The licence for
+  them is his choice.
+- Commit messages end with a `Co-Authored-By:` line only, never a session link.
+- Never push past the guard, and never use `--no-verify`.
+- US English. Comments say why, not what.
+
+## Do not touch
+
+- `guard/push_guard.py`, `guard/selftest.py`: upstream files. Update them from the kit, don't edit them here.
+- `guard/names.txt`: the private household names list. It is git-ignored and never committed.

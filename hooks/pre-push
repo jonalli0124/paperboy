@@ -1,0 +1,4 @@
+#!/bin/sh
+# Push guard (guard/README.md upstream: fatherdoctor/whole_home_agent templates/guard). Turn on with:
+#   git config core.hooksPath hooks
+exec python3 guard/push_guard.py --repo . --remote "$1" --pushed-refs

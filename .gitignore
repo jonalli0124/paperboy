@@ -1,0 +1,4 @@
+# The guard's private household names list; never committed.
+/guard/names.txt
+__pycache__/
+*.pyc

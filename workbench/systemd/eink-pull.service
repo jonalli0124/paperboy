@@ -1,0 +1,9 @@
+[Unit]
+Description=Pull the Paperboy e-ink image from HA and publish it
+[Service]
+Type=oneshot
+WorkingDirectory=%h/eink
+ExecStart=/opt/workbench/venv/bin/python %h/eink/pull_eink.py
+TimeoutStartSec=120
+StandardOutput=append:%h/eink/pull.log
+StandardError=append:%h/eink/pull.log

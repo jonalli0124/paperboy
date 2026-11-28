@@ -1,0 +1,95 @@
+# Paperboy: David's e-ink edition workflow (fatherdoctor/homeassistant kit, adapted 2026-11-28).
+# Codex (add-on 3d9edcb3_codex_cli_worker) makes an image every 2 h and saves it as
+# /media/eink/incoming/<YYYY-MM-DD>-hNN.png. It calls no HA action: this package publishes it.
+# Flow: folder_watcher event -> strict filename check -> publish.py (fit + dither to 6 inks, atomic swap to
+# /media/eink/current.png, archive, last-publish.txt) -> atomic copy to /config/www/eink/current.png
+# (LAN: /local/eink/current.png; the workbench pulls it to the public site at :25 past even hours).
+# Kit and prompts: /share/chatgpt/paperboy/. Docs: see README.md in this repository.
+
+input_boolean:
+  vacation_mode:
+    name: Vacation mode
+    icon: mdi:palm-tree
+    initial: false
+
+shell_command:
+  # The kit's README line. Templated args are passed without a shell; the automation validates them first.
+  paperboy_publish: python3 /share/chatgpt/paperboy/publish.py {{ date }} {{ edition }}
+  # Atomic copy of the panel image to /config/www/eink/ (served at /local/eink/current.png on the LAN).
+  paperboy_copy_www: >-
+    sh -c 'mkdir -p /config/www/eink &&
+    cp /media/eink/current.png /config/www/eink/.current.png.tmp &&
+    mv /config/www/eink/.current.png.tmp /config/www/eink/current.png'
+  # index.json for the Edition page (time, format, inspiration) from last-publish.txt and Codex's log.md line.
+  paperboy_index: python3 /share/chatgpt/paperboy/make_index.py
+  # Owner chose 30-day archive pruning (backup size): archive and stale incoming files older than 30 days.
+  paperboy_prune: >-
+    sh -c 'find /media/eink/archive /media/eink/incoming -maxdepth 1 -type f -name "*.png" -mtime +30 -delete'
+
+automation:
+  - id: paperboy_publish_on_new_image
+    alias: "Paperboy: publish a new edition"
+    description: "When Codex saves (or renames into place) <date>-hNN.png (or -am/-pm) in /media/eink/incoming, dither and swap it onto the panel image, then copy it for the LAN. Strict name check so nothing else runs."
+    mode: queued
+    max: 4
+    trigger:
+      - trigger: event
+        event_type: folder_watcher
+        event_data:
+          event_type: closed
+      - trigger: event
+        event_type: folder_watcher
+        event_data:
+          event_type: created
+      - trigger: event
+        event_type: folder_watcher
+        event_data:
+          event_type: moved
+    variables:
+      # A save by rename (temp file moved into place) arrives as "moved" with the final name in dest_file.
+      fname: >-
+        {{ (trigger.event.data.dest_file if trigger.event.data.event_type == 'moved' else trigger.event.data.file) | default('') }}
+      m: "{{ fname | regex_findall('^(\\d{4}-\\d{2}-\\d{2})-(am|pm|h(?:0[02468]|1[02468]|2[02]))\\.png$') }}"
+    condition:
+      - condition: template
+        value_template: "{{ trigger.event.data.folder | default('') | regex_match('^/media/eink/incoming/?$') and m | count == 1 }}"
+    action:
+      - delay: "00:00:05"
+      - action: shell_command.paperboy_publish
+        data:
+          date: "{{ m[0][0] }}"
+          edition: "{{ m[0][1] }}"
+        response_variable: published
+      - if:
+          - condition: template
+            value_template: "{{ published.returncode == 0 }}"
+        then:
+          - action: shell_command.paperboy_copy_www
+        else:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: paperboy
+              message: "Paperboy publish failed for {{ fname }}: {{ published.stdout | default('') | truncate(200) }}"
+
+  - id: paperboy_prune_archive
+    alias: "Paperboy: prune archive (30 days)"
+    description: "Daily at 03:40, delete archived and stale incoming edition PNGs older than 30 days (owner's backup-size choice)."
+    trigger:
+      - trigger: time
+        at: "03:40:00"
+    action:
+      - action: shell_command.paperboy_prune
+
+  - id: paperboy_index
+    alias: "Paperboy: write index.json"
+    description: "At :05 and :20 past even hours (after Codex has logged its edition, before the workbench pulls at :25), write /config/www/eink/index.json for the Edition page."
+    trigger:
+      - trigger: time_pattern
+        hours: "/2"
+        minutes: 5
+      - trigger: time_pattern
+        hours: "/2"
+        minutes: 20
+    action:
+      - action: shell_command.paperboy_index
