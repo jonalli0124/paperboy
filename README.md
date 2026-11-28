@@ -31,6 +31,14 @@ Based on @fatherdoctor's Paperboy kit (2026-11).
 Placeholders: `<site>` is the public web site, `<ha-host>` the Home Assistant host on the LAN, and `<public-vm>`
 the web server. Nothing here holds a token, a password or a household detail.
 
+## Publishing
+
+Paperboy is complete without a web server: it makes the picture (and `index.json`) on its own. To show the
+output on a web page, one option is the `edition` module of
+[web-host](https://github.com/jonalli0124/web-host/tree/main/modules/edition), a small static web host that runs at
+home only or in public behind Cloudflare. Any other static server works too: serve `current.png` and `index.json`
+from one folder.
+
 ## What is not here yet
 
 @fatherdoctor's kit files (`starter-prompt.md`, `edition-prompt.md`, `menu.md`, `fields.md`, `publish.py`,
