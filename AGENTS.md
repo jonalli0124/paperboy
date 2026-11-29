@@ -11,13 +11,15 @@ README.md. This repo is public.
 - Guard before every push: `python3 guard/push_guard.py --repo . --remote origin` (exit 0 is clean).
 - Hook check: `git config core.hooksPath hooks && python3 guard/selftest.py --check-hook --repo . --remote origin`.
 - Syntax check: `python3 -m py_compile scripts/*.py workbench/*.py guard/*.py`.
-- Tests: `python3 -m unittest scripts/test_staleness.py`.
+- Tests: `python3 -m unittest scripts/test_staleness.py` and `python3 scripts/test_pick.py`.
+- Menu check: `python3 scripts/pick.py --check-menu --menu <path to menu.md>` prints what the rotation deck parses.
 
 ## Layout
 
 - `ha/packages/paperboy.yaml`: the Home Assistant package (watcher automation, shell commands, pruning).
 - `scripts/make_index.py`: writes `index.json` (time, format, inspiration) for the Edition page.
 - `scripts/staleness.py`, `scripts/test_staleness.py`: the optional staleness guard and its tests.
+- `scripts/pick.py`, `scripts/test_pick.py`: the rotation deck for formats, inspirations and worlds, and its tests.
 - `workbench/`: `pull_eink.py`, `check_frame.py` and the systemd units that publish the image.
 - `docs/changes-from-kit.md`: what this house changed in @fatherdoctor's kit, in words.
 - `guard/`, `hooks/`: the push guard (MIT, from @fatherdoctor's whole_home_agent kit) and its pre-push hook.
