@@ -82,4 +82,11 @@ dithering and archiving are unchanged.
   forbids reusing them, and the run records its own kinds with `pick.py --record`.
 - The starter prompt runs it in step 2; if it fails, the run falls back to the menu's "How Paperboy picks" rules and
   logs "pick.py failed: <reason>".
+- The menu parser is strict: sections are found by their `## ` heading names, bullets may be `-` or `*` and indented,
+  worlds must be "Name: description", and a missing or empty section or a stray line is an error, so the run falls back
+  instead of mis-picking. `--check-menu` prints what it parses.
+- Holidays: `--holiday` goes on every slot of the day; the first slot and every 3rd after it are holiday editions,
+  rotating among the matching seasonal inspirations (the holiday's own name if none match); the rest are normal picks
+  with a `holiday_note`. If every world already ran that day, a world slot gets an inspiration and the world stays due.
+- State: validated field by field (anything off starts fresh), written with mkstemp + fsync + rename under an flock.
 - Tests: `python3 scripts/test_pick.py` (stdlib, temp files).
