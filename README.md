@@ -39,6 +39,11 @@ output on a web page, one option is the `edition` module of
 home only or in public behind Cloudflare. Any other static server works too: serve `current.png` and `index.json`
 from one folder.
 
+## Picking styles
+
+[`scripts/pick.py`](scripts/pick.py) is an optional rotation deck for the edition's format and inspiration; see
+[`docs/changes-from-kit.md`](docs/changes-from-kit.md).
+
 ## What is not here yet
 
 @fatherdoctor's kit files (`starter-prompt.md`, `edition-prompt.md`, `menu.md`, `fields.md`, `publish.py`,
