@@ -39,6 +39,13 @@ stays his and goes in when he chooses.
   > moon engravings. Never use a modern info panel. Achieve legibility with size and contrast, not with modern styling.
 - The full-size inspection gains: "Look for anachronisms against PERIOD FIDELITY; if any appear, regenerate before
   delivery."
+- Real local weather, always (2026-11-29). Every edition, game-world and period formats included, carries the REAL
+  weather for the home metro on the issue date, looked up during the run: conditions, the day's high and the night's
+  low in °F, the rain chance if any, and sunrise and sunset in local time, each value verified and never invented. A
+  world or period format may dress the box in its own style, but the numbers are the real ones and the box carries a
+  small town label; if the weather can't be verified, the box says "weather unavailable" in the format's voice. The
+  full-size inspection compares every weather value with the verified ones and regenerates on any mismatch. (A world
+  edition had printed its own invented weather because world editions were told to use "its weather".)
 
 ## menu.md: printing details and a new theme section
 
