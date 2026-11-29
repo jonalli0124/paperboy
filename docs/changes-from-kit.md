@@ -71,3 +71,22 @@ stays his and goes in when he chooses.
 The only code change is the edition check. It now also accepts the slot names, even hours only:
 `re.fullmatch(r'am|pm|h(?:0[02468]|1[02468]|2[02])', sys.argv[2])`, with the usage text updated to match. Naming,
 dithering and archiving are unchanged.
+
+## Rotation deck (ours, 2026-11-29): scripts/pick.py
+
+- `scripts/pick.py` picks each edition's format and inspiration (or world) from shuffled decks built from `menu.md`,
+  dealing every item before any repeats; a world every 4th edition, never the same world twice a day; `--holiday`
+  picks a matching seasonal inspiration without using up the deck; items marked `[favourite]` in the menu come up twice
+  per cycle. State lives in `rotation.json` next to it (written atomically; a missing or corrupt file starts fresh).
+- It also returns `avoid_subjects`, the subject kinds of the last 6 editions; the edition prompt's new VARIETY rule
+  forbids reusing them, and the run records its own kinds with `pick.py --record`.
+- The starter prompt runs it in step 2; if it fails, the run falls back to the menu's "How Paperboy picks" rules and
+  logs "pick.py failed: <reason>".
+- The menu parser is strict: sections are found by their `## ` heading names, bullets may be `-` or `*` and indented,
+  worlds must be "Name: description", and a missing or empty section or a stray line is an error, so the run falls back
+  instead of mis-picking. `--check-menu` prints what it parses.
+- Holidays: `--holiday` goes on every slot of the day; the first slot and every 3rd after it are holiday editions,
+  rotating among the matching seasonal inspirations (the holiday's own name if none match); the rest are normal picks
+  with a `holiday_note`. If every world already ran that day, a world slot gets an inspiration and the world stays due.
+- State: validated field by field (anything off starts fresh), written with mkstemp + fsync + rename under an flock.
+- Tests: `python3 scripts/test_pick.py` (stdlib, temp files).
