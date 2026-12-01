@@ -68,9 +68,42 @@ stays his and goes in when he chooses.
 
 ## publish.py: two-hour slots
 
-The only code change is the edition check. It now also accepts the slot names, even hours only:
+The first code change is the edition check. It now also accepts the slot names, even hours only:
 `re.fullmatch(r'am|pm|h(?:0[02468]|1[02468]|2[02])', sys.argv[2])`, with the usage text updated to match. Naming,
 dithering and archiving are unchanged.
+
+### Small phone copy next to the web copy (issue #19)
+
+The full-tone web copy is 2 to 3 MB, heavy on a phone over cellular. Right after the web copy is saved, the publish
+script also saves `web-small.jpg` from the same fitted image, so a web page can give phones the small copy and
+desktops the full one. It tries 1200 x 1600 at quality 82, then 72, then 900 x 1200 at 72, then 60, and keeps the
+first one at or under 600 KB (else the last). Pillow only; temp file, then rename. The whole step sits in
+`try/except`, so it can never stop the panel publish. These are the added lines, placed after the web copy and
+before the panel dither (`import io` joins the imports). They use the publish script's own names: `img` is the
+fitted RGB image, `W` x `H` its 1200 x 1600 size, `base` the publish folder:
+
+```python
+    # A reduced copy for phones, same 3:4 shape, soft target ~500 KB. JPEG; tries 1200x1600 then 900x1200 at
+    # falling quality and keeps the first one at or under 600 KB (else the last).
+    try:   # never let the small copy stop the panel publish
+        buf = None
+        for side, q in ((1200, 82), (1200, 72), (900, 72), (900, 60)):
+            im = (img if side == W else img.resize((side, side * H // W), Image.LANCZOS)).convert('RGB')
+            buf = io.BytesIO()
+            im.save(buf, 'JPEG', quality=q, optimize=True, progressive=True)
+            if buf.tell() <= 600 * 1024:
+                break
+        small_tmp = base + '/.web-small.jpg.tmp'
+        with open(small_tmp, 'wb') as f:
+            f.write(buf.getvalue())
+        os.replace(small_tmp, base + '/web-small.jpg')
+    except Exception as e:
+        print('web-small.jpg skipped: %s' % e, file=sys.stderr)
+```
+
+Done when each publish leaves `web-small.jpg` next to the web copy, and a forced failure in that step (for example
+`raise RuntimeError` as its first line) still publishes the panel image. Sample output from the sending house: a
+1200 x 1600 page came out at about 550 KB.
 
 ## Rotation deck (ours, 2026-11-29): scripts/pick.py
 
