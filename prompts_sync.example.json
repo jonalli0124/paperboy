@@ -1,0 +1,6 @@
+{
+  "live": "/share/chatgpt/paperboy",
+  "repo": "~/paperboy-kit-private",
+  "dest": "kit",
+  "files": ["starter-prompt.md", "edition-prompt.md", "menu.md", "publish.py"]
+}
