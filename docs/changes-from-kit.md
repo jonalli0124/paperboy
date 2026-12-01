@@ -46,6 +46,12 @@ stays his and goes in when he chooses.
   small town label; if the weather can't be verified, the box says "weather unavailable" in the format's voice. The
   full-size inspection compares every weather value with the verified ones and regenerates on any mismatch. (A world
   edition had printed its own invented weather because world editions were told to use "its weather".)
+- A failed calendar read never reaches the page (issue #20), all year. Where REPORTING covers lookups, add: "A failed
+  calendar read never appears on the page: no "calendar unavailable" or other error text. Leave the calendar block
+  out and give its space to other content. Name the failure in the chat response and in the log line as `GAP:
+  calendar`. With calendars unknown, never claim there are no events or birthdays." An error box on the wall reads
+  like a broken page; a `GAP:` tag in the log is easy to grep and alert on. This house reads no calendars today, so
+  the rule matters only if a calendar is added later; it costs nothing until then.
 
 ## menu.md: printing details and a new theme section
 
