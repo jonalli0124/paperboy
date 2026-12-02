@@ -1,7 +1,7 @@
 # Changes from @fatherdoctor's Paperboy kit
 
 What this house changed in the kit files, described in words. Only lines we added are quoted; @fatherdoctor's own text
-stays his and goes in when he chooses.
+stays theirs and goes in when @fatherdoctor chooses.
 
 ## starter-prompt.md: every two hours, no Home Assistant action
 

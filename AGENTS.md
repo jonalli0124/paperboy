@@ -34,7 +34,7 @@ README.md. This repo is public.
 - Nothing real from a home: no address, IP, hostname, person's name, token or photo. Use placeholders only
   (`<site>`, `<ha-host>`, `<public-vm>`, `<workbench>`).
 - @fatherdoctor's kit files (prompts, menu, `publish.py`, `prep_image.py`) stay out until @fatherdoctor agrees. The licence for
-  them is his choice.
+  them is @fatherdoctor's choice.
 - Commit messages end with a `Co-Authored-By:` line only, never a session link.
 - Never push past the guard, and never use `--no-verify`.
 - US English. Comments say why, not what.
