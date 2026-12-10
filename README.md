@@ -47,7 +47,7 @@ from one folder.
 ## What is not here yet
 
 @fatherdoctor's kit files (`starter-prompt.md`, `edition-prompt.md`, `menu.md`, `fields.md`, `publish.py`,
-`prep_image.py`) go in once he's happy for them to be public. **The licence for them is his to choose.** What this
+`prep_image.py`) go in once @fatherdoctor is happy for them to be public. **The licence for them is @fatherdoctor's to choose.** What this
 house changed in them is described in [`docs/changes-from-kit.md`](docs/changes-from-kit.md).
 
 ## Contributing
