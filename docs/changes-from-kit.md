@@ -52,6 +52,13 @@ stays theirs and goes in when @fatherdoctor chooses.
   calendar`. With calendars unknown, never claim there are no events or birthdays." An error box on the wall reads
   like a broken page; a `GAP:` tag in the log is easy to grep and alert on. This house reads no calendars today, so
   the rule matters only if a calendar is added later; it costs nothing until then.
+- A third story, as a short brief, when the page has room (issue #12). After the FEATURED ITEMS paragraphs, add:
+  "In a newspaper-style format (every 'Newspaper front page' entry on the menu, and the tabloid), add a third story
+  when the page still has room after the lead, the secondary item and the weather. Make it one brief of one or two
+  sentences under its own small headline: an original playful piece. The body type may be a little smaller to fit the
+  third story, but it must stay easy to read on the panel from a few feet away; if it would not, leave the third story
+  out." The sending house's line also waits for the calendar and allows a second calendar item as the brief; both
+  are left out here, because this prompt reads no calendars.
 
 ## menu.md: printing details and a new theme section
 
@@ -71,12 +78,30 @@ stays theirs and goes in when @fatherdoctor chooses.
     hurricane-season watch.
 - "How Paperboy picks" gains rule 5: "About one edition in three should come from the Oil and gas, markets, AI and
   more section."
+- For the third story (issue #12), two Composition notes gain a closing line. The 1890s format: "Room permitting, run
+  a third story as a short brief under a one-deck headline." The 1940s format: "Room permitting, add a third story as
+  a one-column brief beside it." The 1980s format's grid already holds a third story.
 
 ## publish.py: two-hour slots
 
 The first code change is the edition check. It now also accepts the slot names, even hours only:
 `re.fullmatch(r'am|pm|h(?:0[02468]|1[02468]|2[02])', sys.argv[2])`, with the usage text updated to match. Naming,
 dithering and archiving are unchanged.
+
+### Full-tone web copy, without dithering (issue #13)
+
+The panel needs the dithered six-ink image; a web page does not. So the publish script saves a second copy just
+before the dither step: the fitted 1200 x 1600 RGB image, as it is, to `web.png` in the publish folder (PNG with
+`optimize=True`; written to `.web.png.tmp`, then renamed). `web.png` is the copy for the web page;
+the panel still gets the dithered `current.png`, made from the same fitted image right after. The whole save sits in
+`try/except`, so a failure in the web copy skips that copy and never stops the panel publish. Naming, dithering and
+archiving are unchanged.
+
+This house's `workbench/check_frame.py` is unchanged: it accepts only the six-ink dithered frame, so it refuses
+`web.png`. Sending the web copy through the workbench needs its own reviewed change to that check.
+
+Done when each publish leaves `web.png` next to `current.png`, it holds the page without a dither pattern, and a forced
+failure in that step (for example `raise RuntimeError` as its first line) still publishes the panel image.
 
 ### Small phone copy next to the web copy (issue #19)
 
