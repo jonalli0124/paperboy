@@ -15,13 +15,36 @@ stays theirs and goes in when @fatherdoctor chooses.
   wait on that question. It now reads: "Do not call any Home Assistant action. After saving the PNG, wait 60 seconds,
   then read /share/chatgpt/paperboy/last-publish.txt for this date and edition ... Home Assistant publishes the file
   by itself when it appears in incoming."
-- The town and timezone placeholders are filled with a metro area and America/Chicago.
+- The town and timezone placeholders stay in the prompt; their values come from `fields.md` (see the next section).
+
+## fields.md: household facts stay local (issue #17)
+
+The prompt files hold only the format and the rules, so they can go public as they are. Every fact about the
+household lives in `fields.md`, which stays on the box: today that is the metro area, the timezone and the state
+whose holidays count. `fields.md` gains one entry for them:
+
+```markdown
+## Household
+
+Metro: <metro area>
+Timezone: <IANA timezone, for example America/New_York>
+State: <state for local holidays>
+```
+
+- The prompts keep the placeholders `[metro]`, `[timezone]` and `[state]` and never their values. The starter prompt
+  gains, before it reads anything else: "Read the Household entry in /share/chatgpt/paperboy/fields.md. Wherever a
+  prompt says [metro], [timezone] or [state], use its value from that entry. If the entry is missing or a value is
+  empty, name it in the chat response and the log line as `GAP: household` and use no local detail in its place."
+- Two lines in this file change to match: the starter prompt's town and timezone now come from `fields.md`, and
+  the REPORTING line below checks for "U.S. and [state] holidays".
+- `fields.md` never goes into a repo: `scripts/prompts_sync.py` already refuses it (#27). When the kit files go public,
+  only an empty template of it goes with them.
 
 ## edition-prompt.md: no household details, period fidelity
 
 - The household is described only by its metro area. In place of the family and location sentence: "Use no family
   names, neighbourhood or street names, and no personal details."
-- REPORTING reads no calendars: "Independently check for U.S. and Texas holidays on the issue date. Read no calendars
+- REPORTING reads no calendars: "Independently check for U.S. and [state] holidays on the issue date. Read no calendars
   and use no household events." Where a format mentions the calendar, "use that space for the sky readings or a small
   invented item instead."
 - The BIRTHDAYS section is removed. The lead is a holiday, otherwise an invented premise. The secondary item is "a
