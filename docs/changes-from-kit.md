@@ -69,6 +69,17 @@ State: <state for local holidays>
   small town label; if the weather can't be verified, the box says "weather unavailable" in the format's voice. The
   full-size inspection compares every weather value with the verified ones and regenerates on any mismatch. (A world
   edition had printed its own invented weather because world editions were told to use "its weather".)
+- Calendar items with a pinned quip dose (issue #11). Where the prompt describes the calendar items, use: "Line 1 of
+  each calendar item: the local time and the item in a few words ('<start time> · <item>' or '<start> to <end> ·
+  <item>'); an all-day item says 'All day' in place of the time. Vary the items: some give the start time only, some
+  the start and end. A second line with a short quip in the edition's voice (ten words at most) goes on one third of
+  the calendar items shown on the page, rounded to the nearest whole item and never fewer than one (1 to 4 items: 1
+  quip; 5 to 7: 2; 8 to 10: 3). That number is also the most: any tag line, aside or joke line under or beside a
+  calendar item counts as a quip, also when the item is shown as a story, a box or a notice. Never zero when the page
+  shows any items, and the list never repeats one pattern all the way down. A quip never restates the title, place
+  or time, and never invents facts about real people." A quip on every line read as repetitive, and "about a third"
+  drifted from run to run, so the count is pinned; a single item still gets its quip. This house reads no calendars
+  today, so the rule matters only if a calendar is added later.
 - A failed calendar read never reaches the page (issue #20), all year. Where REPORTING covers lookups, add: "A failed
   calendar read never appears on the page: no 'calendar unavailable' or other error text. Leave the calendar block
   out and give its space to other content. Name the failure in the chat response and in the log line as `GAP:
