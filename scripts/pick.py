@@ -5,6 +5,7 @@ before any repeats. Ours (2026-11-29), not part of @fatherdoctor's kit. Stdlib o
     python3 pick.py --date 2026-11-29 --slot h02 [--holiday "Thanksgiving"] [--state rotation.json] [--menu menu.md]
     python3 pick.py --record --date 2026-11-29 --slot h02 --subjects "seagull, pie, tuba"   (after the edition)
     python3 pick.py --check-menu                                                            (parse only, print counts)
+    add --world-every 0 to any of these for no world editions (the menu then needs no Worlds section)
 
 Prints one JSON object: {"kind": "world"|"inspiration"|"holiday", "format": ..., "format_line": ..., "composition_notes":
 ..., "style_notes": ..., "avoid_subjects": [...], ...}, or {"error": ...} with a non-zero exit, after which the run uses
@@ -14,6 +15,8 @@ Rules:
   fresh deck never starts with the item dealt last.
 - Every 4th edition is a WORLD edition (3 non-world editions, then a world), and the same world never runs twice on
   one date. If every world already ran that date, the slot gets an inspiration and the world stays due.
+  --world-every N changes the 4; 0 turns worlds off: the Worlds section is not read (it may be missing) and every
+  edition is an inspiration or a holiday edition. The world state (count, decks, dates) is kept as it was.
 - --holiday (passed on every slot of a holiday): the first slot that date and every 3rd after it is a holiday edition
   (rotating among the seasonal inspirations that match the name; with no match, the holiday name itself is the
   inspiration). The other slots that date are normal deck picks carrying "holiday_note". Holiday editions use no
@@ -84,8 +87,9 @@ def _bullets(body, where):
     return items
 
 
-def parse_menu(text):
-    """Returns (formats, inspirations, seasonal, worlds, favourites). Raises MenuError on anything unexpected."""
+def parse_menu(text, world_every=WORLD_EVERY):
+    """Returns (formats, inspirations, seasonal, worlds, favourites). Raises MenuError on anything unexpected.
+    With world_every 0 the Worlds section is not read and worlds is empty."""
     secs = _sections(text, 2)
     formats = {}
     for name, body in _sections(_section(secs, 'formats'), 3):
@@ -122,6 +126,15 @@ def parse_menu(text):
     if not inspirations:
         raise MenuError('no non-seasonal inspirations')
 
+    worlds = _parse_worlds(secs) if world_every else {}
+    favs = {n for n, f in formats.items() if f['favourite']}
+    favs |= {x.replace(FAV, '').strip() for x in inspirations + list(worlds) if FAV in x}
+    inspirations = [x.replace(FAV, '').strip() for x in inspirations]
+    worlds = {k.replace(FAV, '').strip(): v.replace(FAV, '').strip() for k, v in worlds.items()}
+    return formats, inspirations, seasonal, worlds, favs
+
+
+def _parse_worlds(secs):
     worlds = {}
     for item in _bullets(_section(secs, 'worlds'), 'Worlds'):
         m = re.match(r'^([^:]{2,80}?):\s+(\S.*)$', item)
@@ -130,12 +143,7 @@ def parse_menu(text):
         worlds[m.group(1).strip()] = '%s: %s' % (m.group(1).strip(), m.group(2).strip())
     if not worlds:
         raise MenuError('the Worlds section has no worlds')
-
-    favs = {n for n, f in formats.items() if f['favourite']}
-    favs |= {x.replace(FAV, '').strip() for x in inspirations + list(worlds) if FAV in x}
-    inspirations = [x.replace(FAV, '').strip() for x in inspirations]
-    worlds = {k.replace(FAV, '').strip(): v.replace(FAV, '').strip() for k, v in worlds.items()}
-    return formats, inspirations, seasonal, worlds, favs
+    return worlds
 
 
 # ---------------------------------------------------------------- state
@@ -260,15 +268,16 @@ def slot_index(slot):
     return int(slot[1:]) // 2 if slot.startswith('h') else (0 if slot == 'am' else 6)
 
 
-def pick(date, slot, holiday=None, state_path=None, menu_path=None, rng=None):
+def pick(date, slot, holiday=None, state_path=None, menu_path=None, rng=None, world_every=WORLD_EVERY):
     rng = rng or random.Random()
     state_path = state_path or os.path.join(HERE, 'rotation.json')
     menu_path = menu_path or os.path.join(HERE, 'menu.md')
     with open(menu_path, encoding='utf-8') as f:
-        formats, inspirations, seasonal, worlds, favs = parse_menu(f.read())
+        formats, inspirations, seasonal, worlds, favs = parse_menu(f.read(), world_every)
     with state_lock(state_path):
         st, note = load_state(state_path)
-        st['worlds_by_date'] = {date: st['worlds_by_date'][date]} if date in st['worlds_by_date'] else {}
+        if world_every:                                             # off: the world history stays as it was
+            st['worlds_by_date'] = {date: st['worlds_by_date'][date]} if date in st['worlds_by_date'] else {}
         st['holidays_by_date'] = {date: st['holidays_by_date'][date]} if date in st['holidays_by_date'] else {}
         res = {'date': date, 'slot': slot}
         kind = None
@@ -284,7 +293,7 @@ def pick(date, slot, holiday=None, state_path=None, menu_path=None, rng=None):
                 res.update(kind=kind, holiday=holiday, inspiration=insp, style_notes=insp)
             else:
                 res['holiday_note'] = 'Today is %s; a small nod to it is welcome.' % holiday.strip()[:80]
-        if kind is None and st['since_world'] >= WORLD_EVERY - 1:
+        if kind is None and world_every and st['since_world'] >= world_every - 1:
             used_today = st['worlds_by_date'].get(date, [])
             w = deal(st, 'worlds', list(worlds), rng, favs, skip=set(used_today))
             if w is not None:
@@ -294,7 +303,8 @@ def pick(date, slot, holiday=None, state_path=None, menu_path=None, rng=None):
                 res.update(kind=kind, world=w, style_notes=worlds[w])
             # else: every world already ran today; an inspiration now, the world stays due
         if kind is None:
-            st['since_world'] = min(st['since_world'] + 1, WORLD_EVERY - 1)
+            if world_every:                                         # off: the world count stays as it was
+                st['since_world'] = min(st['since_world'] + 1, world_every - 1)
             ins = deal(st, 'inspirations', inspirations, rng, favs)
             kind = 'inspiration'
             res.update(kind=kind, inspiration=ins, style_notes=ins)
@@ -330,13 +340,17 @@ def main(argv=None):
     ap.add_argument('--record', action='store_true')
     ap.add_argument('--subjects', default='')
     ap.add_argument('--check-menu', action='store_true')
+    ap.add_argument('--world-every', type=int, default=WORLD_EVERY)
     a = ap.parse_args(argv)
+    if a.world_every < 0:
+        print(json.dumps({'error': 'use --world-every 0 (no worlds) or a positive number'}))
+        return 2
     try:
         if a.check_menu:
             with open(a.menu or os.path.join(HERE, 'menu.md'), encoding='utf-8') as f:
-                fm, ins, sea, wo, fav = parse_menu(f.read())
+                fm, ins, sea, wo, fav = parse_menu(f.read(), a.world_every)
             print(json.dumps({'formats': list(fm), 'inspirations': len(ins), 'seasonal': sea, 'worlds': list(wo),
-                              'favourites': sorted(fav)}, ensure_ascii=False))
+                              'world_every': a.world_every, 'favourites': sorted(fav)}, ensure_ascii=False))
             return 0
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', a.date or '') or not re.fullmatch(SLOT_RE, a.slot or ''):
             print(json.dumps({'error': 'use --date YYYY-MM-DD --slot h00..h22 (even hours)'}))
@@ -344,7 +358,8 @@ def main(argv=None):
         if a.record:
             print(json.dumps(record(a.date, a.slot, a.subjects, a.state), ensure_ascii=False))
         else:
-            print(json.dumps(pick(a.date, a.slot, a.holiday, a.state, a.menu), ensure_ascii=False))
+            print(json.dumps(pick(a.date, a.slot, a.holiday, a.state, a.menu, world_every=a.world_every),
+                             ensure_ascii=False))
         return 0
     except Exception as e:
         print(json.dumps({'error': '%s: %s' % (type(e).__name__, str(e)[:160])}))

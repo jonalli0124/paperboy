@@ -127,5 +127,10 @@ Done when each publish leaves `web-small.jpg` next to the web copy, and a forced
 - Holidays: `--holiday` goes on every slot of the day; the first slot and every 3rd after it are holiday editions,
   rotating among the matching seasonal inspirations (the holiday's own name if none match); the rest are normal picks
   with a `holiday_note`. If every world already ran that day, a world slot gets an inspiration and the world stays due.
+- The world rate is a setting (issue #18): `--world-every N` makes every Nth edition a world (default 4, as before),
+  and `--world-every 0` turns worlds off. With 0, the Worlds section is not read (the menu may leave it out), every
+  edition is an inspiration or a holiday edition, and the world count, decks and dates in `rotation.json` stay as
+  they were, so turning worlds back on resumes where it left off. A negative number is refused. To use it, add
+  `--world-every <N>` to the `pick.py` line in the starter prompt.
 - State: validated field by field (anything off starts fresh), written with mkstemp + fsync + rename under an flock.
 - Tests: `python3 scripts/test_pick.py` (stdlib, temp files).

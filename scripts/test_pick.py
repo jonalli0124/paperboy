@@ -271,5 +271,106 @@ class Cli(Base):
         self.assertEqual(pick.main(['--check-menu', '--menu', self.menu]), 0)
 
 
+NO_WORLDS = MENU[:MENU.index('## Worlds')] + MENU[MENU.index('## How Paperboy picks'):]
+
+
+class WorldsOff(Base):
+    """--world-every 0: no world editions, and a menu with no Worlds section parses."""
+    def run_off(self, date, slot, holiday=None):
+        return pick.pick(date, slot, holiday, self.state, self.menu, self.rng, world_every=0)
+
+    def test_menu_without_worlds_parses_when_off(self):
+        self.write_menu(NO_WORLDS)
+        f, i, s, w, fav = pick.parse_menu(NO_WORLDS, 0)
+        self.assertEqual(w, {})
+        self.assertEqual(len(i), 5)
+        with self.assertRaises(pick.MenuError):                 # the default still needs the section
+            pick.parse_menu(NO_WORLDS)
+
+    def test_bad_worlds_section_is_not_read_when_off(self):
+        bad = MENU.replace('- World Two: second world.', 'not a bullet')
+        self.assertEqual(pick.parse_menu(bad, 0)[3], {})
+        with self.assertRaises(pick.MenuError):
+            pick.parse_menu(bad)
+
+    def test_no_world_dealt_with_or_without_the_section(self):
+        for text in (NO_WORLDS, MENU):
+            self.write_menu(text)
+            if os.path.exists(self.state):
+                os.remove(self.state)
+            rs = [self.run_off(d, s) for d in ('2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04')
+                  for s in ('am', 'pm')] + [self.run_off('2026-12-05', 'h%02d' % (2 * k)) for k in range(12)]
+            self.assertEqual({r['kind'] for r in rs}, {'inspiration'})
+            self.assertFalse(any('note' in r for r in rs[1:]))
+            st = self.read_state()
+            self.assertEqual((st['since_world'], st['worlds_by_date'], st['decks']['worlds']), (0, {}, []))
+
+    def seed_world_history(self):
+        st = pick.fresh_state()
+        st.update(since_world=2, worlds_by_date={'2026-11-28': ['World One'], '2026-11-29': ['World Two', 'World One']})
+        st['decks']['worlds'], st['dealt']['worlds'], st['last']['worlds'] = ['World Two'], ['World One'], 'World One'
+        with open(self.state, 'w') as f:
+            json.dump(st, f)
+        return st
+
+    def world_fields(self, st):
+        return (st['since_world'], st['worlds_by_date'], st['decks']['worlds'], st['dealt']['worlds'],
+                st['last'].get('worlds'))
+
+    def test_world_history_kept_when_off(self):
+        for text in (NO_WORLDS, MENU):
+            self.write_menu(text)
+            before = self.world_fields(self.seed_world_history())
+            rs = [self.run_off('2026-12-01', s) for s in ('am', 'pm')] + [self.run_off('2026-11-29', 'h20')]
+            self.assertEqual({r['kind'] for r in rs}, {'inspiration'})
+            self.assertNotIn('note', rs[0])                     # the seeded file was read, not replaced
+            self.assertEqual(self.world_fields(self.read_state()), before)
+
+    def test_world_history_kept_when_off_on_a_holiday(self):
+        self.write_menu(NO_WORLDS)
+        before = self.world_fields(self.seed_world_history())
+        self.run_off('2026-11-26', 'am', 'Thanksgiving')
+        self.run_off('2026-11-26', 'pm', 'Thanksgiving')
+        self.assertEqual(self.world_fields(self.read_state()), before)
+
+    def test_world_history_kept_by_record_when_off(self):
+        before = self.world_fields(self.seed_world_history())
+        self.run_off('2026-12-01', 'am')
+        pick.record('2026-12-01', 'am', 'seagull, pie', self.state)
+        st = self.read_state()
+        self.assertEqual(self.world_fields(st), before)
+        self.assertEqual(st['recent_subjects'][-1]['kinds'], ['seagull', 'pie'])
+
+    def test_default_still_prunes_old_world_dates(self):
+        self.seed_world_history()
+        self.run_pick('2026-12-01', 'h00')
+        self.assertEqual(self.read_state()['worlds_by_date'], {})
+
+    def test_holiday_when_off(self):
+        self.write_menu(NO_WORLDS)
+        a, b = self.run_off('2026-11-26', 'am', 'Thanksgiving'), self.run_off('2026-11-26', 'pm', 'Thanksgiving')
+        self.assertEqual(a['kind'], 'holiday')
+        self.assertEqual(b['kind'], 'inspiration')
+        self.assertIn('holiday_note', b)
+
+    def test_default_still_deals_worlds(self):
+        rs = self.day('2026-11-29')
+        self.assertEqual([r['kind'] for r in rs], (['inspiration'] * 3 + ['world']) * 3)
+
+    def test_other_rates(self):
+        rs = [pick.pick('2026-11-29', 'h%02d' % (2 * k), None, self.state, self.menu, self.rng, world_every=2)
+              for k in range(6)]
+        self.assertEqual([r['kind'] for r in rs], ['inspiration', 'world'] * 3)
+
+    def test_cli(self):
+        self.write_menu(NO_WORLDS)
+        args = ['--menu', self.menu, '--state', self.state]
+        self.assertEqual(pick.main(['--check-menu', '--world-every', '0'] + args), 0)
+        self.assertEqual(pick.main(['--check-menu'] + args), 1)
+        self.assertEqual(pick.main(['--date', '2026-12-01', '--slot', 'am', '--world-every', '0'] + args), 0)
+        self.assertEqual(self.read_state()['since_world'], 0)
+        self.assertEqual(pick.main(['--date', '2026-12-01', '--slot', 'pm', '--world-every', '-1'] + args), 2)
+
+
 if __name__ == '__main__':
     unittest.main()
