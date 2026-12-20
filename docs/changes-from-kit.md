@@ -145,6 +145,54 @@ Done when each publish leaves `web-small.jpg` next to the web copy, and a forced
 `raise RuntimeError` as its first line) still publishes the panel image. Sample output from the sending house: a
 1200 x 1600 page came out at about 550 KB.
 
+### Wait until the incoming file stops growing (issue #10)
+
+`folder_watcher` sends `created` as soon as a plain write starts, before the data is complete, and the automation
+reacts to `created` too. The fixed `delay: 00:00:05` before the publish step guesses how long a write takes; a slow
+or large write can outlast it, and the publish script then reads a half-written PNG. So the publish script waits
+for the file itself: before it opens the incoming PNG, it reads the file size every 2 seconds and goes on once two
+reads match and the size is above zero. Home Assistant stops a `shell_command` after 60 seconds, so the wait ends
+40 seconds after the script starts. That leaves time for the fit, dither and archive, and lets the error text reach
+the automation's warning step. A file still growing then is an error: the script exits non-zero and leaves the
+file where it is, so the `closed` event of the same write starts a run that publishes it. That second run needs the
+automation in `mode: queued` (for example with `max: 4`): in Home Assistant's default `mode: single`, a `closed` that
+arrives while the first run is still active is skipped, and the file is not published. These are the added
+lines (`time` joins the imports). `START` and `STABLE_WAIT` go at the top of the script; the loop goes after the
+check that the incoming file exists and before it is opened, inside `main()`, where `src_path` is its path:
+
+```python
+START = time.time()
+# Home Assistant stops a shell_command at 60 s; end the wait early enough that the fit, dither and archive
+# still finish and an ERROR line reaches the automation.
+STABLE_WAIT = 40   # seconds from process start
+```
+
+```python
+    # "created" can arrive before a plain write ends. Go on once the size holds still for one 2 s check.
+    last, deadline = -1, START + STABLE_WAIT
+    while True:
+        try:
+            size = os.path.getsize(src_path)
+        except OSError as e:   # the file went away during the wait
+            print('ERROR incoming file gone during the wait: %s' % e)
+            return 1
+        if size == last and size > 0:
+            break
+        if time.time() >= deadline:
+            print('ERROR still growing %d s after start: %s (%d bytes)' % (time.time() - START, src_path, size))
+            return 1
+        last = size
+        time.sleep(2)
+```
+
+The wait adds about 2 seconds to a finished file. A writer that stops for more than 2 seconds mid-write can still
+pass the check; the run that the write's `closed` event starts then publishes the whole file. The
+`delay: 00:00:05` in the automation can stay; it is no longer what keeps a half-written file off the panel.
+
+Done when a PNG written slowly into the incoming folder (for example copied in chunks over 20 seconds) publishes
+whole, with no broken or cut-off panel image, and one still growing at 40 seconds logs the ERROR line and is then
+published by the run its `closed` event starts.
+
 ## Rotation deck (ours, 2026-11-29): scripts/pick.py
 
 - `scripts/pick.py` picks each edition's format and inspiration (or world) from shuffled decks built from `menu.md`,
